@@ -1,3 +1,74 @@
+/*
+ * HUD theme: sharp, flat black and white, in a light and a dark theme. Corners are square, borders
+ * are thin and there are no drop shadows. Panels dock to the screen edge, and the world fades
+ * into the panel's own background before it reaches the panel, so the two read as one flat page. The Phaser world reads these same tokens
+ * (world/palette.ts), so it follows the theme too.
+ * Red, green and yellow mean something (errors, fixes, suggestions); everything else is mono.
+ */
+:root {
+  --bg: #ffffff;
+  --bg-2: #f2f2f2;
+  --bg-3: #e6e6e6;
+  --line: #000000; /* outlines */
+  --hairline: #cfcfcf; /* separators inside a panel */
+  --text: #111111;
+  --text-strong: #000000;
+  --muted: #5a5a5a;
+  --accent: #000000; /* primary actions are inverted: black on white */
+  --on-accent: #ffffff;
+  --red: #c4151c;
+  --red-bg: rgba(196, 21, 28, 0.12);
+  --green: #1a7a3c;
+  --yellow-text: #8a5d00;
+  --yellow-bg: rgba(245, 176, 20, 0.28);
+
+  /*
+   * How a docked panel meets the world, in px. Going outward from the panel's edge: first
+   * --chat-margin of solid panel color, then --chat-fade of fade to the world. Set them
+   * independently (the camera reads both, so the player stays clear of the strip).
+   */
+  --chat-margin: 8px;
+  --chat-fade: 1px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --bg: #000000;
+    --bg-2: #121212;
+    --bg-3: #1f1f1f;
+    --line: #ffffff;
+    --hairline: #333333;
+    --text: #eeeeee;
+    --text-strong: #ffffff;
+    --muted: #a0a0a0;
+    --accent: #ffffff;
+    --on-accent: #000000;
+    --red: #ff5a60;
+    --red-bg: rgba(255, 90, 96, 0.16);
+    --green: #3ddc84;
+    --yellow-text: #ffc83d;
+    --yellow-bg: rgba(255, 200, 61, 0.16);
+  }
+}
+
+:root[data-theme='dark'] {
+  --bg: #000000;
+  --bg-2: #121212;
+  --bg-3: #1f1f1f;
+  --line: #ffffff;
+  --hairline: #333333;
+  --text: #eeeeee;
+  --text-strong: #ffffff;
+  --muted: #a0a0a0;
+  --accent: #ffffff;
+  --on-accent: #000000;
+  --red: #ff5a60;
+  --red-bg: rgba(255, 90, 96, 0.16);
+  --green: #3ddc84;
+  --yellow-text: #ffc83d;
+  --yellow-bg: rgba(255, 200, 61, 0.16);
+}
+
 html,
 body,
 #root {
@@ -6,7 +77,622 @@ body,
   margin: 0;
 }
 
+html,
 body {
   overflow: hidden;
-  background: #111;
+  overscroll-behavior: none;
+}
+
+body {
+  background: var(--bg);
+}
+
+/* Fixed, not absolute: the app must never move if the document is scrolled by a focus change. */
+.app {
+  position: fixed;
+  inset: 0;
+}
+
+.world,
+.hud {
+  position: absolute;
+  inset: 0;
+}
+
+/* A canvas is inline by default, which leaves a few pixels of line gap beneath it. */
+.world canvas {
+  display: block;
+}
+
+/* The HUD sits over the canvas; only its controls take pointer events. */
+.hud {
+  pointer-events: none;
+  padding: 12px;
+  color: var(--text);
+  font-family:
+    'gg sans',
+    'Segoe UI',
+    system-ui,
+    -apple-system,
+    'Helvetica Neue',
+    Arial,
+    sans-serif;
+  font-size: 15px;
+  line-height: 1.375;
+}
+
+.hud button,
+.hud input {
+  pointer-events: auto;
+  font: inherit;
+  color: var(--text);
+  border-radius: 0;
+}
+
+.hud button {
+  padding: 5px 12px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  cursor: pointer;
+}
+
+.hud button:hover:not(:disabled) {
+  background: var(--text-strong);
+  color: var(--bg);
+}
+
+.hud button:focus-visible,
+.hud input:focus-visible {
+  outline: 2px solid var(--text-strong);
+  outline-offset: 2px;
+}
+
+.hud button:disabled,
+.hud input:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Top right, so it never sits under the docked chat. */
+.hud-bar {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+}
+
+.hud-help {
+  position: absolute;
+  right: 12px;
+  bottom: 8px;
+  margin: 0;
+  padding: 2px 6px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+}
+
+.status-dot {
+  width: 8px;
+  height: 8px;
+  background: var(--muted);
+}
+
+.status[data-status='connected'] .status-dot {
+  background: var(--green);
+}
+
+.status[data-status='reconnecting'] .status-dot,
+.status[data-status='connecting'] .status-dot {
+  background: var(--yellow-text);
+}
+
+.status[data-status='offline'] .status-dot {
+  background: var(--red);
+}
+
+/*
+ * The chat (and the corrections beside it) are docked flush to the screen edge, full height. They
+ * are part of the page, not a popup: no margin, no shadow, a thin border on the inner edge.
+ * Beside them, a strip in the panel's own background color (--chat-margin) and then a quick fade
+ * (--chat-fade) into the world, so the world dissolves into the panel. Only the windows take
+ * the mouse.
+ */
+.chat-stack {
+  position: absolute;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  display: flex;
+  align-items: stretch;
+  pointer-events: none;
+  animation: slide-in 0.25s ease-out;
+}
+
+.chat-stack::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 100%;
+  width: calc(var(--chat-margin) + var(--chat-fade));
+  background: linear-gradient(
+    to right,
+    var(--bg) var(--chat-margin),
+    transparent calc(var(--chat-margin) + var(--chat-fade))
+  );
+  pointer-events: none;
+}
+
+.window {
+  position: relative;
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--bg);
+  border-right: 1px solid var(--line);
+}
+
+.chat {
+  flex: none;
+  width: min(540px, 100vw);
+}
+
+.corrections-window {
+  flex: none;
+  width: min(340px, 40vw);
+}
+
+@keyframes slide-in {
+  from {
+    transform: translateX(-24px);
+    opacity: 0;
+  }
+}
+
+@keyframes slide-up {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+}
+
+/* What the window is, and how to close it. */
+.window-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px 10px 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.window-title {
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  color: var(--text-strong);
+  font-size: 14px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hud .window-close {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  color: var(--muted);
+  font-size: 18px;
+  line-height: 1;
+}
+
+.transcript {
+  flex: 1;
+  margin: 0;
+  padding: 8px 6px;
+  list-style: none;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Every message is left aligned with its speaker on a line of its own, like the TUI. */
+.msg {
+  padding: 6px 14px;
+}
+
+.msg:hover {
+  background: var(--bg-2);
+}
+
+.msg-who {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.msg-name {
+  color: var(--text-strong);
+  font-weight: 700;
+}
+
+.msg[data-role='user'] .msg-name {
+  color: var(--muted);
+}
+
+.msg-meta {
+  color: var(--muted);
+  font-size: 12px;
+  font-style: italic;
+}
+
+.msg-ok {
+  color: var(--green);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.msg-text {
+  display: block;
+  margin: 0;
+  padding: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+/* A message with corrections is a button: it looks like text and opens the details. */
+.hud .msg-fixable {
+  width: 100%;
+  padding: 2px 6px;
+  margin: 0 -6px;
+  background: none;
+  border: 1px solid transparent;
+  color: var(--text);
+  text-align: left;
+}
+
+.hud .msg-fixable:hover:not(:disabled) {
+  background: var(--bg-3);
+  color: var(--text);
+}
+
+.hud .msg-fixable[aria-expanded='true'] {
+  background: var(--bg-3);
+  border-color: var(--line);
+}
+
+.caret {
+  display: inline-block;
+  width: 6px;
+  height: 1em;
+  margin-left: 2px;
+  vertical-align: text-bottom;
+  background: var(--text);
+  animation: blink 1s steps(2) infinite;
+}
+
+.notice {
+  padding: 4px 14px;
+  color: var(--muted);
+  font-size: 13px;
+  font-style: italic;
+}
+
+.notice[data-tone='error'] {
+  color: var(--red);
+}
+
+.typing {
+  margin: 0;
+  padding: 0 20px 4px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.chat-form {
+  flex: none;
+  display: flex;
+  gap: 8px;
+  padding: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.hud .chat-form input {
+  flex: 1;
+  min-width: 0;
+  padding: 9px 12px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+}
+
+.hud .chat-form button[type='submit'] {
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 700;
+}
+
+.hud .chat-form button[type='submit']:hover:not(:disabled) {
+  background: var(--bg);
+  color: var(--text-strong);
+}
+
+/*
+ * Corrections, as links in the message: red for errors, yellow for suggestions.
+ * Green is for the fix itself.
+ */
+.flag {
+  padding: 0 2px;
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+.flag[data-severity='error'] {
+  background: var(--red-bg);
+  color: var(--red);
+}
+
+.flag[data-severity='suggestion'] {
+  background: var(--yellow-bg);
+  color: var(--yellow-text);
+}
+
+.corrections-body {
+  padding: 16px;
+  overflow-y: auto;
+}
+
+.corrections-body h3 {
+  margin: 12px 0 4px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.corrections-body h3:first-child {
+  margin-top: 0;
+}
+
+.corrections-body p {
+  margin: 0;
+}
+
+.corrections-better ins {
+  color: var(--green);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.fixes {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fix {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  padding: 8px 0;
+  border-top: 1px solid var(--hairline);
+}
+
+.fix del {
+  color: var(--red);
+}
+
+.fix[data-severity='suggestion'] del {
+  color: var(--yellow-text);
+}
+
+.fix ins {
+  color: var(--green);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.fix-category {
+  padding: 0 6px;
+  border: 1px solid var(--hairline);
+  color: var(--muted);
+  font-size: 11px;
+  text-transform: uppercase;
+}
+
+.fix-why {
+  flex-basis: 100%;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.corrections-body summary {
+  margin-top: 8px;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+/* The way into a conversation, and the only one on touch screens. */
+.prompt {
+  position: absolute;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+}
+
+.hud .prompt {
+  padding: 8px 16px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 700;
+}
+
+.hud .prompt:hover:not(:disabled) {
+  background: var(--bg);
+  color: var(--text-strong);
+}
+
+.prompt kbd {
+  padding: 0 6px;
+  margin-right: 6px;
+  border: 1px solid currentColor;
+  font: inherit;
+  font-weight: 700;
+}
+
+/* Speech bubbles: flat square labels that sit over the speaker. */
+.bubble {
+  position: absolute;
+  left: 0;
+  top: 0;
+  max-width: 240px;
+  padding: 6px 10px;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  pointer-events: none;
+  overflow-wrap: anywhere;
+  will-change: transform;
+}
+
+.bubble[data-self='true'] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+
+.dots {
+  display: inline-flex;
+  gap: 3px;
+}
+
+.dots i {
+  width: 6px;
+  height: 6px;
+  background: currentColor;
+  animation: blink 1s infinite;
+}
+
+.dots i:nth-child(2) {
+  animation-delay: 0.2s;
+}
+
+.dots i:nth-child(3) {
+  animation-delay: 0.4s;
+}
+
+@keyframes blink {
+  50% {
+    opacity: 0.2;
+  }
+}
+
+.stick {
+  position: absolute;
+  left: 24px;
+  bottom: 24px;
+  width: 96px;
+  height: 96px;
+  background: rgba(0, 0, 0, 0.3);
+  border: 1px solid #ffffff;
+  border-radius: 50%;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.stick-thumb {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 40px;
+  height: 40px;
+  margin: -20px 0 0 -20px;
+  border-radius: 50%;
+  background: #ffffff;
+  opacity: 0.8;
+}
+
+/* Shown before the world has loaded. */
+.world-status {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: 24px;
+  color: var(--text);
+  background: var(--bg);
+  font-family: system-ui, sans-serif;
+  text-align: center;
+}
+
+/* Narrow screens: the chat docks to the bottom half, and the world is centered above it. */
+@media (max-width: 700px) {
+  .chat-stack {
+    top: auto;
+    right: 0;
+    height: 50dvh;
+    animation-name: slide-up;
+  }
+
+  .chat-stack::after {
+    top: auto;
+    bottom: 100%;
+    left: 0;
+    right: 0;
+    width: auto;
+    height: calc(var(--chat-margin) + var(--chat-fade));
+    background: linear-gradient(
+      to top,
+      var(--bg) var(--chat-margin),
+      transparent calc(var(--chat-margin) + var(--chat-fade))
+    );
+  }
+
+  .window {
+    border-right: 0;
+    border-top: 1px solid var(--line);
+  }
+
+  .chat {
+    width: auto;
+    flex: 1;
+  }
+
+  /* The corrections cover the chat, since there is no room beside it. */
+  .corrections-window {
+    position: absolute;
+    inset: 0;
+    width: auto;
+    z-index: 1;
+  }
+
+  .prompt {
+    bottom: 140px;
+  }
+
+  .hud-help {
+    display: none;
+  }
 }
