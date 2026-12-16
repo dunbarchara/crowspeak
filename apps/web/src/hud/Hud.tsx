@@ -56,8 +56,8 @@ export function Hud() {
         >
           Theme: {theme}
         </button>
-        {import.meta.env.DEV && (
-          <button type="button" onClick={() => engineClient.simulateDrop()}>
+        {import.meta.env.DEV && engineClient.simulateDrop && (
+          <button type="button" onClick={() => engineClient.simulateDrop?.()}>
             Drop connection
           </button>
         )}

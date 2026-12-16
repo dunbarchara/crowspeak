@@ -40,17 +40,17 @@ updates:
         patterns:
           - "*"
 
-  # PLACEHOLDER: enable when a Python backend exists (use `uv` or `pip`).
-  # - package-ecosystem: uv
-  #   directory: /apps/api
-  #   schedule:
-  #     interval: weekly
-  #     day: monday
-  #   open-pull-requests-limit: 5
-  #   groups:
-  #     api-deps:
-  #       patterns: ["*"]
-  #       update-types: ["minor", "patch"]
+  # --- API (uv) ---
+  - package-ecosystem: uv
+    directory: /apps/api
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    groups:
+      api-deps:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
 
   # PLACEHOLDER: enable when a Dockerfile exists.
   # - package-ecosystem: docker

@@ -2,8 +2,8 @@ import type { ConversationTarget } from '../lib/proximity';
 import type { ClientEvent, NpcInfo } from './types';
 
 /**
- * What the HUD needs from an engine connection. The mock implements it now; the typed
- * gateway adapter (task 8) will implement the same interface.
+ * What the HUD needs from an engine connection. Implemented by the gateway
+ * adapter and by the mock.
  */
 export interface EngineClient {
   /** The NPCs of the session, by id, for display. */
@@ -11,6 +11,8 @@ export interface EngineClient {
   /** Connect and begin emitting events. */
   start(): void;
   stop(): void;
+  /** Dev aid, mock only: show the reconnecting state for a moment. */
+  simulateDrop?(): void;
   /** Listen to every event. Returns a function that unsubscribes. */
   subscribe(listener: (event: ClientEvent) => void): () => void;
   /** Send the learner's text to a target: one NPC, or every member of a predefined group. */
