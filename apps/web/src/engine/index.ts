@@ -1,7 +1,15 @@
-import { type MockEngine, createMockEngine } from './mock';
+import type { EngineClient } from './client';
+import { createGatewayEngine } from './gateway';
+import { createMockEngine } from './mock';
 
 /**
- * The engine connection the app uses. It is the mock until the typed gateway adapter (task 8)
- * replaces it; both implement `EngineClient`.
+ * Where the engine is. `VITE_GATEWAY_URL` wins; `mock` selects the scripted stand-in. Unset,
+ * development uses the local API (`apps/api`) and a production build uses the mock, since
+ * there is no hosted gateway yet.
  */
-export const engineClient: MockEngine = createMockEngine();
+const url =
+  import.meta.env.VITE_GATEWAY_URL ||
+  (import.meta.env.DEV ? 'ws://localhost:8000/ws' : 'mock');
+
+export const engineClient: EngineClient =
+  url === 'mock' ? createMockEngine() : createGatewayEngine(url);

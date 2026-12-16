@@ -179,4 +179,6 @@ The 3D world and the speech pipeline are developed independently and meet at the
 | 2026-10-06 | `crowspeak` repo is public (supersedes "private" in the workspace strategy doc). |
 | 2026-10-06 | Frontend hosting stays platform-neutral (static `dist/` only, no Vercel-specific features). Vercel for now, with a migration path to Cloudflare Pages, Netlify or Azure before commercial launch. See 5.1. |
 | 2026-10-06 | npm for package management. No physics engine for the spike; radial gravity plus analytic height function. |
+| 2026-12-07 | `apps/api` runs `crowspeak-engine` 0.2.0 from PyPI behind a local WebSocket, using an interim JSON format that mirrors `apps/web/src/engine/types.ts`. It stands in for the `crowspeak-core` gateway and versioned protocol (section 4), which are not built yet. No auth or persistence. |
+| 2026-12-07 | Models: `gpt-6-luna` for NPC replies (effort `none`) and corrections (effort `medium`), per `crowspeak-core/docs/models.md`. Defaults are in `apps/api/src/crowspeak_api/config.py`. |
 | 2026-11-04 | Frontend pivots from R3F 3D to a 2D walkable world (Phaser + React). Sections 2.2, 2.3 (in part) and 3 are superseded. See [`FRONTEND_2D_DIRECTION.md`](./FRONTEND_2D_DIRECTION.md). |

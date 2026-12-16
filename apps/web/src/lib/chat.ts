@@ -64,6 +64,16 @@ function withoutBubble(
   return rest;
 }
 
+/** A speaker who will not reply after all loses the typing dots, but keeps any said text. */
+function withoutTyping(
+  bubbles: Record<string, Bubble>,
+  speakerId: string,
+): Record<string, Bubble> {
+  return bubbles[speakerId]?.typing
+    ? withoutBubble(bubbles, speakerId)
+    : bubbles;
+}
+
 /** Index of the reply still streaming for this speaker in this conversation, or -1. */
 function findProvisional(
   entries: ChatEntry[],
@@ -105,7 +115,17 @@ export function applyEvent(
 ): ChatState {
   switch (event.type) {
     case 'connection_changed':
-      return { ...state, connection: event.status };
+      return {
+        ...state,
+        connection: event.status,
+        // Replies in flight are lost with the connection, so stop showing them as coming.
+        bubbles:
+          event.status === 'connected'
+            ? state.bubbles
+            : Object.fromEntries(
+                Object.entries(state.bubbles).filter(([, b]) => !b.typing),
+              ),
+      };
 
     case 'session_started':
       return { ...state, learnerId: event.learnerId };
@@ -151,7 +171,7 @@ export function applyEvent(
           speakerId: event.speakerId,
           detail: event.reason,
         }),
-        bubbles: withoutBubble(state.bubbles, event.speakerId),
+        bubbles: withoutTyping(state.bubbles, event.speakerId),
       };
 
     case 'expression_change':
@@ -279,7 +299,7 @@ export function applyEvent(
           speakerId: event.speakerId,
           detail: event.message,
         }),
-        bubbles: withoutBubble(state.bubbles, event.speakerId),
+        bubbles: withoutTyping(state.bubbles, event.speakerId),
       };
     }
   }

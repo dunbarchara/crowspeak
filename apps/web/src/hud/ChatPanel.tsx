@@ -99,6 +99,7 @@ function OpenChat({ conversation }: { conversation: ConversationTarget }) {
 
   const noticeText = (entry: Extract<ChatEntry, { kind: 'notice' }>) => {
     if (entry.tone === 'error') return `Something went wrong: ${entry.detail}`;
+    if (entry.detail === 'no_reply') return 'Nobody replied.';
     const who = npcName(names, entry.speakerId);
     return entry.detail === 'not_addressed'
       ? `${who} was not addressed and stayed quiet.`
